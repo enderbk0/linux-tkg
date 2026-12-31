@@ -1,0 +1,122 @@
+name: Build trimmed G3930 + KVM kernel (7.4)
+
+# Builds linux-tkg with the machine-specific config in this fork:
+#   - tkg-g3930-kvm.db      (modprobed list: 98 loaded modules + 61 KVM host modules)
+#   - tkg-g3930-kvm.myfrag  (boot path pinned to =y, KVM/virtio/vhost/VFIO, CONFIG_LOCALVERSION_AUTO=n)
+#   - customization.cfg     (version 7.4-latest, gcc, BORE, tickless idle, no prompts)
+#
+# The result is a .pkg.tar.zst for Arch (x86_64), named linux-g3930-enderbk,
+# with uname -r = 7.4.0-273-tkg-linux-g3930-enderbk.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'customization.cfg'
+      - 'tkg-g3930-kvm.db'
+      - 'tkg-g3930-kvm.myfrag'
+      - '.github/workflows/build-g3930-kvm.yml'
+
+concurrency:
+  group: build-g3930-kvm-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PKGDEST: "/tmp/linux-tkg"
+
+  # Overrides for customization.cfg. Env wins over the cfg file
+  # (see aggregate_user_config in linux-tkg-config/prepare).
+
+  # The Celeron G3930 has NO AVX. A runner-side "native" would tune for the
+  # runner's CPU and the kernel would not boot on the target.
+  # x86-64-v2 is the highest level the G3930 supports (SSE4.2, popcnt, cx16).
+  _processor_opt: "x86-64-v2"
+
+  # Target settings that differ from the upstream CI builders.
+  _version: "7.4-latest"
+  _git_mirror: "gregkh"
+  _compiler: "gcc"
+  _compileroptlevel: "1"
+  _cpusched: "bore"
+  _timer_freq: "1000"
+  _tcp_cong_alg: "bbr"
+
+  # Trimmed build: our own module DB instead of the 721-module diet DB.
+  _kernel_on_diet: "false"
+  _modprobeddb: "true"
+  _modprobeddb_db_path: "tkg-g3930-kvm.db"
+
+  # No debug info / no Rust: this is a 2-core / 3.3 GB machine and the
+  # fragment already pins the boot path and KVM stack.
+  _debugdisable: "true"
+  _rustdisable: "true"
+  _STRIP: "true"
+  _noccache: "true"
+
+  # Build outside the workspace on the fast local disk.
+  _kernel_work_folder: "/tmp"
+  _kernel_source_folder: "/tmp"
+
+  _nofallback: "true"
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+
+    steps:
+      - name: Install git
+        run: pacman -Syu --noconfirm git
+
+      - name: Checkout linux-tkg
+        uses: actions/checkout@v4
+
+      # makepkg refuses to run as root. Install base-devel, create a user
+      # with passwordless sudo, and hand it the checkout and /tmp.
+      - name: Prepare for makepkg
+        run: |
+          pacman -Syu --noconfirm base-devel sudo
+          useradd user -G wheel && echo "user ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
+          chown user -R ..
+          chown user -R /tmp
+          mkdir -p "${PKGDEST}" && chown user -R "${PKGDEST}"
+
+      - name: Verify trimmed-build inputs are present
+        run: |
+          set -e
+          test -f tkg-g3930-kvm.db
+          test -f tkg-g3930-kvm.myfrag
+          test -f customization.cfg
+          echo "modprobed db:   $(wc -l < tkg-g3930-kvm.db) modules"
+          echo "config fragment: $(grep -c '^CONFIG_' tkg-g3930-kvm.myfrag) options"
+          echo "fragment is tracked: $(git ls-files --error-unmatch tkg-g3930-kvm.myfrag >/dev/null 2>&1 && echo yes || echo no)"
+
+      - name: Compile kernel
+        run: su --preserve-environment user -c "yes '' | makepkg --noconfirm -s"
+
+      - name: Rename kernel config
+        run: mv kernelconfig.new kernelconfig.g3930-kvm.txt
+
+      - name: Show resulting kernel version
+        run: |
+          cat /tmp/linux-tkg/linux-src-git/version 2>/dev/null || true
+          ls -l "${PKGDEST}"
+
+      - name: Upload kernel package
+        uses: actions/upload-artifact@v4
+        with:
+          name: g3930-kvm-kernel-packages
+          path: |
+            ${{ env.PKGDEST }}/linux*.pkg.tar.zst
+            kernelconfig.g3930-kvm.txt
+          if-no-files-found: error
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: g3930-kvm-build-logs
+          path: |
+            logs/*.log.txt
+            BIG_UGLY_FROGMINER
+          if-no-files-found: ignore
