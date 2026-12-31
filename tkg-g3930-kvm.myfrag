@@ -1,0 +1,126 @@
+# tkg-g3930-kvm.myfrag - force-keep the bits localmodconfig can't see or must never drop
+# Hardware: Elitegroup H110M4-C43, Intel Celeron G3930 (Kaby Lake, HD 610), 2x SATA, r8169
+# Purpose:  bootable bare-metal + KVM/VFIO/virtio host. Applied after `make localmodconfig`.
+
+# --- boot path (built-in, must never become m or n) ---
+CONFIG_EXT4_FS=y
+CONFIG_VFAT_FS=y
+CONFIG_SATA_AHCI=y
+CONFIG_ATA=y
+CONFIG_USB_XHCI_HCD=y
+CONFIG_USB_XHCI_PCI=y
+CONFIG_USB=y
+CONFIG_USB_SUPPORT=y
+CONFIG_INPUT_EVDEV=y
+CONFIG_SERIO_I8042=y
+CONFIG_HID_GENERIC=y
+CONFIG_USB_HID=y
+CONFIG_DEVTMPFS=y
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_RD_GZIP=y
+CONFIG_RD_ZSTD=y
+CONFIG_EFI=y
+CONFIG_EFI_STUB=y
+CONFIG_FB_EFI=y
+
+# --- filesystems / storage seen on this box ---
+CONFIG_NTFS3_FS=m
+CONFIG_FAT_FS=m
+CONFIG_MSDOS_FS=m
+CONFIG_USB_STORAGE=m
+CONFIG_USB_UAS=m
+
+# --- network ---
+CONFIG_R8169=m
+CONFIG_TCP_CONG_BBR=y
+CONFIG_DEFAULT_TCP_CONG="bbr"
+
+# --- KVM host core ---
+CONFIG_KVM=m
+CONFIG_KVM_INTEL=m
+CONFIG_KVM_X86=m
+CONFIG_IRQ_BYPASS_MANAGER=y
+
+# --- virtio guest-facing devices (host needs the drivers to back guests) ---
+CONFIG_VIRTIO=y
+CONFIG_VIRTIO_PCI=y
+CONFIG_VIRTIO_PCI_LEGACY=y
+CONFIG_VIRTIO_BLK=y
+CONFIG_VIRTIO_NET=m
+CONFIG_SCSI_VIRTIO=y
+CONFIG_VIRTIO_CONSOLE=y
+CONFIG_VIRTIO_FS=y
+CONFIG_VIRTIO_BALLOON=m
+CONFIG_VIRTIO_INPUT=m
+CONFIG_HW_RANDOM_VIRTIO=m
+
+# --- vhost (accelerated I/O for QEMU) ---
+CONFIG_VHOST=m
+CONFIG_VHOST_IOTLB=m
+CONFIG_VHOST_NET=m
+CONFIG_VHOST_VSOCK=m
+CONFIG_VHOST_SCSI=m
+CONFIG_VHOST_VDPA=m
+
+# --- VSOCK ---
+CONFIG_VSOCKETS=m
+CONFIG_VSOCKETS_DIAG=m
+CONFIG_VIRTIO_VSOCKETS=m
+CONFIG_VIRTIO_VSOCKETS_COMMON=m
+
+# --- VFIO passthrough (no IOMMU-capable device needed today, kept for a future GPU/USB passthrough) ---
+CONFIG_VFIO=m
+CONFIG_VFIO_PCI=m
+CONFIG_VFIO_PCI_CORE=m
+CONFIG_VFIO_IOMMU_TYPE1=m
+CONFIG_IOMMUFD=m
+
+# --- host networking for guests (bridge / NAT / dnsmasq-backed) ---
+CONFIG_TUN=m
+CONFIG_BRIDGE=m
+CONFIG_VETH=m
+CONFIG_BRIDGE_NETFILTER=m
+CONFIG_MACVLAN=m
+CONFIG_NF_TABLES=m
+CONFIG_NF_TABLES_INET=y
+CONFIG_NF_TABLES_NETDEV=y
+CONFIG_NF_CONNTRACK=m
+CONFIG_NF_NAT=m
+CONFIG_NFT_NAT=m
+CONFIG_NFT_MASQ=m
+CONFIG_NFT_REDIR=m
+CONFIG_NFT_REJECT=m
+CONFIG_NFT_COMPAT=m
+CONFIG_NFT_CT=m
+CONFIG_NFT_FIB=m
+CONFIG_NFT_FIB_INET=m
+CONFIG_NF_TABLES_IPV4=y
+CONFIG_NF_TABLES_IPV6=y
+CONFIG_NF_TABLES_ARP=y
+
+# --- shared folders / 9p ---
+CONFIG_NET_9P=m
+CONFIG_NET_9P_VIRTIO=m
+CONFIG_NET_9P_FD=m
+CONFIG_9P_FS=m
+CONFIG_9P_FS_POSIX_ACL=y
+
+# --- block layer helpers ---
+CONFIG_BLK_DEV_LOOP=m
+CONFIG_BLK_DEV_DM=m
+CONFIG_DM_CRYPT=m
+CONFIG_DM_MULTIPATH=m
+CONFIG_BLK_DEV_NBD=m
+CONFIG_SQUASHFS=m
+CONFIG_OVERLAY_FS=m
+CONFIG_ZRAM=m
+
+# --- misc trimmed-build choices ---
+CONFIG_BLK_DEV_INITRD=y
+CONFIG_SND_HDA_INTEL=m
+CONFIG_DRM_I915=m
+
+# --- keep uname -r deterministic: no -dirty / -g<hash> from the patched worktree ---
+# tkg only disables LOCALVERSION_AUTO on non-Arch distros; on Arch the patched,
+# dirty kernel worktree otherwise appends -dirty or -00001-g<hash> to the release string.
+CONFIG_LOCALVERSION_AUTO=n
