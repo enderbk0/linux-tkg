@@ -79,6 +79,7 @@ nft_redir
 nft_reject
 nft_reject_inet
 ntfs3
+ntsync
 overlay
 parport
 parport_pc
@@ -92,6 +93,7 @@ r8169
 rapl
 realtek
 rfkill
+sch_fq
 snd
 snd_compress
 snd_hda_codec
@@ -154,6 +156,7 @@ vmw_vsock_virtio_transport
 vmw_vsock_virtio_transport_common
 vsock
 vsock_loopback
+wireguard
 wmi
 x86_pkg_temp_thermal
 zram
